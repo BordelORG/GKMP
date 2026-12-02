@@ -20,6 +20,8 @@ namespace GraveyardKeeperCoop.Network
         // GKMP: game build advertised by the host. Windows and native Linux players can end up
         // on different game builds; the mod version check does not cover that, so warn on mismatch.
         public const string LobbyDataGameVersion = "game_version";
+        // GKMP: mod_version stays "1.2.0" across GKMP releases, so the DLL's own hash tells builds apart.
+        public const string LobbyDataModBuild = "mod_build";
 
         /// <summary>
         /// Runtime game version (LazyConsts.VERSION, e.g. 1.407). Read the property, not the
@@ -59,6 +61,54 @@ namespace GraveyardKeeperCoop.Network
                 $"[System] Warning: your game version {local} differs from the host's {hostGameVersion}. " +
                 "Update both games to the same version.");
         }
+
+        private static string _localModBuild;
+
+        /// <summary>
+        /// GKMP: first 16 hex digits of the mod DLL's sha256, the same value INSTALL.txt shows.
+        /// Empty when the file cannot be read.
+        /// </summary>
+        internal static string GetLocalModBuild()
+        {
+            if (_localModBuild != null) return _localModBuild;
+            try
+            {
+                string path = typeof(SteamLobbyManager).Assembly.Location;
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                using (var file = System.IO.File.OpenRead(path))
+                {
+                    byte[] hash = sha.ComputeHash(file);
+                    var sb = new System.Text.StringBuilder(16);
+                    for (int i = 0; i < 8; i++) sb.Append(hash[i].ToString("x2"));
+                    _localModBuild = sb.ToString();
+                }
+            }
+            catch (Exception ex)
+            {
+                CoopMod.Logger.LogWarning("[LOBBY] Could not hash the mod DLL: " + ex.Message);
+                _localModBuild = string.Empty;
+            }
+            return _localModBuild;
+        }
+
+        /// <summary>GKMP: same protocol but a different build usually means one player did not update.</summary>
+        private void WarnOnModBuildMismatch(string hostBuild)
+        {
+            string local = GetLocalModBuild();
+            CoopMod.Logger.LogInfo(
+                $"[LOBBY] Mod build: local {local}, host {(string.IsNullOrEmpty(hostBuild) ? "not advertised" : hostBuild)}");
+            if (string.IsNullOrEmpty(local) ||
+                string.Equals(local, hostBuild, StringComparison.Ordinal))
+                return;
+
+            string shown = string.IsNullOrEmpty(hostBuild) ? "an older GKMP build" : hostBuild;
+            CoopMod.Logger.LogWarning(
+                $"[LOBBY] Mod build mismatch: local {local}, host {shown}. Expect desyncs.");
+            PostChatMessage(
+                $"[System] Warning: your GKMP build {local} differs from the host's ({shown}). " +
+                "Both players should install the same GKMP release.");
+        }
+
         private const float MemberCompatibilityValidationTimeout = 3f;
         private const float InviteCompatibilityLookupTimeout = 3f;
 
@@ -815,6 +865,7 @@ namespace GraveyardKeeperCoop.Network
             SetLobbyData(LobbyDataModVersion, PluginInfo.PLUGIN_VERSION);
             SetLobbyData(LobbyDataProtocolRevision, CoopProtocol.Revision);
             SetLobbyData(LobbyDataGameVersion, GetLocalGameVersion());
+            SetLobbyData(LobbyDataModBuild, GetLocalModBuild());
             SetLobbyData("host_name", SteamFriends.GetPersonaName());
             SetLobbyData("max_players", ModConfig.MaxPlayers.Value.ToString());
             SetLobbyData("visibility", currentSessionVisibility.ToString());
@@ -894,6 +945,7 @@ namespace GraveyardKeeperCoop.Network
                 }
 
                 WarnOnGameVersionMismatch(GetLobbyData(LobbyDataGameVersion));
+                WarnOnModBuildMismatch(GetLobbyData(LobbyDataModBuild));
             }
 
             InitializeReliableTransport(currentLobbyID);

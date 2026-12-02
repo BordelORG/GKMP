@@ -69,6 +69,8 @@ namespace CoopQA
             new KeyValuePair<string, Func<IEnumerator>>("see_each_other_after_rejoin", SeeEachOther),
             new KeyValuePair<string, Func<IEnumerator>>("move_client_after_rejoin", () => Move(mover: 2)),
             new KeyValuePair<string, Func<IEnumerator>>("trade_client_after_rejoin", () => Trade(2)),
+            // Last: it leaves the body in the client's hands.
+            new KeyValuePair<string, Func<IEnumerator>>("autopsy_take_body", AutopsyTakeBody),
         };
 
         /// <summary>Only run when named in a suite filter (they end or need a prepared session).</summary>
@@ -123,6 +125,43 @@ namespace CoopQA
                 yield return Bot.Sync("sent");
             }
             finally { p2p.OnIntroSkipStateReceived -= onState; }
+        }
+
+        /// <summary>
+        /// The client takes the body off the autopsy table, as AutopsyGUI.DropBody does. It must stay
+        /// gone on both sides: in a real session the body came back on the table (a second body) and
+        /// the window stayed open, because the mod's postfix threw before it sent the table's state.
+        /// </summary>
+        private static IEnumerator AutopsyTakeBody()
+        {
+            Func<WorldGameObject> table = () => WorldMap.objs
+                .Where(w => w != null && !w.is_removed && w.is_autopsy_table && w.unique_id > 0)
+                .OrderBy(w => w.unique_id).FirstOrDefault();
+            Func<WorldGameObject, int> bodies = w => w == null ? -1 :
+                w.data.inventory.Count(i => i?.definition?.type == ItemDefinition.ItemType.Body);
+            var t = table();
+            Bot.Require("an autopsy table", t != null);
+            yield return Bot.WaitUntil("a body on the table here", () => bodies(table()) == 1, 20f);
+            yield return Bot.Sync("body_ready");
+            if (!Bot.IsHost)
+            {
+                yield return WalkUpTo(t);
+                t = table();
+                var body = t.data.inventory.First(i => i?.definition?.type == ItemDefinition.ItemType.Body);
+                t.GiveItemToPlayersHands(body);
+                Bot.Check("the body is in my hands", MainGame.me.player_char.GetOverheadItem()?.definition?.type == ItemDefinition.ItemType.Body,
+                          MainGame.me.player_char.GetOverheadItem()?.id ?? "nothing");
+            }
+            yield return Bot.Sync("taken");
+            yield return Bot.WaitUntil("no body on the table here", () => bodies(table()) == 0, 15f);
+            // Several InventorySync rounds both ways: the body must not come back from a stale snapshot.
+            yield return Bot.Wait(12f);
+            Bot.Check("the body did not come back on the table", bodies(table()) == 0, "bodies=" + bodies(table()));
+            if (!Bot.IsHost)
+                Bot.Check("the body is still in my hands", MainGame.me.player_char.GetOverheadItem()?.definition?.type == ItemDefinition.ItemType.Body);
+            int bodiesAround = WorldMap.objs.Count(w => w != null && !w.is_removed && w.is_autopsy_table && bodies(w) > 0);
+            Bot.Step("info autopsy tables with a body: " + bodiesAround);
+            yield return Bot.Sync("checked");
         }
 
         private static IEnumerator GardenProbe()
@@ -625,6 +664,11 @@ namespace CoopQA
                 var hive = WorldMap.objs.Where(w => w != null && !w.is_removed && w.unique_id > 0 && w.obj_id != null && w.obj_id.StartsWith("tree_3_") &&
                                                     w.obj_id.EndsWith("_bees") && w.components?.craft != null && w.components.craft.is_crafting)
                                         .OrderBy(w => (w.pos - me.pos).sqrMagnitude).FirstOrDefault();
+                if (hive == null)
+                    Bot.Step("info wild hives: " + string.Join(",", WorldMap.objs
+                        .Where(w => w != null && !w.is_removed && w.obj_id != null && w.obj_id.StartsWith("tree_3_") && w.obj_id.Contains("_bees"))
+                        .GroupBy(w => w.obj_id + (w.components?.craft?.is_crafting == true ? "(crafting)" : ""))
+                        .Select(g => g.Key + "x" + g.Count())));
                 Bot.Check("a wild hive that is filling", hive != null);
                 if (hive == null) { Bot.Publish("hive", "none"); yield break; }
                 long uid = hive.unique_id;
