@@ -26,6 +26,13 @@ namespace CoopQA
                 return;
             }
             Instance = this;
+            // QA_LOGFAIL_AFTER=<s>: from then on every log write throws, as BepInEx's disk log does on a full disk.
+            if (float.TryParse(Environment.GetEnvironmentVariable("QA_LOGFAIL_AFTER") ?? "", System.Globalization.NumberStyles.Float,
+                               System.Globalization.CultureInfo.InvariantCulture, out float failAfter))
+            {
+                BepInEx.Logging.Logger.Listeners.Add(new FailingLogListener(failAfter));
+                Log.LogInfo($"[CoopQA] log writes start failing after {failAfter}s");
+            }
             if (Environment.GetEnvironmentVariable("QA_TEST") == "hud_probe")
             {
                 // Single player, no broker, no Steam mock: works without the mod installed.
@@ -79,5 +86,18 @@ namespace CoopQA
             Bot.TickHiccups();
             Bot.Tick();
         }
+    }
+
+    internal sealed class FailingLogListener : ILogListener
+    {
+        private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        private readonly double after;
+        public FailingLogListener(double after) { this.after = after; }
+        public void LogEvent(object sender, LogEventArgs eventArgs)
+        {
+            if (clock.Elapsed.TotalSeconds > after)
+                throw new ArgumentException("array too small. numBytes/offset wrong.", "array");
+        }
+        public void Dispose() { }
     }
 }

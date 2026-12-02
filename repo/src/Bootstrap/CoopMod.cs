@@ -27,6 +27,7 @@ namespace GraveyardKeeperCoop
         {
             Instance = this;
             Logger = base.Logger;
+            SafeLogListeners.Install();   // GKMP: a failing log output (full disk) must not abort sync handlers
             
             Logger.LogInfo($"Plugin {PluginInfo.PLUGIN_GUID} is loaded!");
             Logger.LogInfo($"Build: {System.IO.File.GetLastWriteTime(System.Reflection.Assembly.GetExecutingAssembly().Location):yyyy-MM-dd HH:mm:ss}");
