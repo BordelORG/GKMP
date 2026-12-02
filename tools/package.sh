@@ -40,7 +40,7 @@ Mod DLL sha256: $SHA...   Both players must use the same build.
 
 $note
 
-1. Back up your saves: %USERPROFILE%\AppData\LocalLow\Lazy Bear Games\Graveyard Keeper\
+1. Back up your saves: the folder %USERPROFILE%\AppData\LocalLow\Lazy Bear Games\Graveyard Keeper
 2. Steam -> Graveyard Keeper -> right click -> Manage -> Browse local files.
 3. Copy everything from this archive into that folder, next to "Graveyard Keeper.exe",
    and overwrite. If you installed an earlier package, delete BepInEx\core first, and
