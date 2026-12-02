@@ -18,6 +18,7 @@ namespace CoopQA
         public static readonly List<KeyValuePair<string, Func<IEnumerator>>> All = new List<KeyValuePair<string, Func<IEnumerator>>>
         {
             new KeyValuePair<string, Func<IEnumerator>>("see_each_other", SeeEachOther),
+            new KeyValuePair<string, Func<IEnumerator>>("intro_skip_progress", IntroSkipProgress),
             new KeyValuePair<string, Func<IEnumerator>>("joiner_inventory", JoinerInventory),
             new KeyValuePair<string, Func<IEnumerator>>("time", Time),
             new KeyValuePair<string, Func<IEnumerator>>("progress", Progress),
@@ -88,6 +89,41 @@ namespace CoopQA
         };
 
         private static int Other => Bot.IsHost ? 2 : 1;
+
+        // The joiner holds the intro skip key: its progress goes out unreliable on native Steam,
+        // after the reliable channel was negotiated. The host must still take it, or it releases
+        // the skip again and again (seen in a real Linux host / Windows client session).
+        private static IEnumerator IntroSkipProgress()
+        {
+            var p2p = SteamP2PManager.Instance;
+            Bot.Require("p2p manager", p2p != null);
+            const uint attempt = 4242;
+            int received = 0;
+            Action<Steamworks.CSteamID, IntroSkipPhase, Steamworks.CSteamID, uint, float> onState = (sender, phase, owner, id, progress) =>
+            {
+                if (phase == IntroSkipPhase.Progress && id == attempt) received++;
+            };
+            p2p.OnIntroSkipStateReceived += onState;
+            try
+            {
+                yield return Bot.Sync("listening");
+                if (!Bot.IsHost)
+                {
+                    for (int i = 1; i <= 20; i++)
+                    {
+                        p2p.BroadcastIntroSkipProgress(attempt, i / 20f);
+                        yield return Bot.Wait(0.1f);
+                    }
+                }
+                else
+                {
+                    yield return Bot.WaitUntil("skip progress from the client arrives", () => received >= 10, 15f);
+                    Bot.Step("info progress packets received: " + received + "/20");
+                }
+                yield return Bot.Sync("sent");
+            }
+            finally { p2p.OnIntroSkipStateReceived -= onState; }
+        }
 
         private static IEnumerator GardenProbe()
         {

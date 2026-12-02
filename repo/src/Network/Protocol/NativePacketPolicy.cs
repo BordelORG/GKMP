@@ -22,6 +22,10 @@ namespace GraveyardKeeperCoop.Network
                 case Op.WGOTransformSync:
                 case Op.NpcVisualSync:
                 case Op.FishingPresentation:
+                // GKMP: intro skip progress is sent unreliable while a player holds the skip key.
+                // Without it here the host dropped every progress packet once the reliable channel
+                // was up, timed the skip out and granted it again, over and over.
+                case Op.IntroSkipState:
                     return true;
                 case Op.SpawnSync:
                     return isBuildingPreview;
