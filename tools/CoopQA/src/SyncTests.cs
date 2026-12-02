@@ -875,6 +875,21 @@ namespace CoopQA
             Bot.KeepAlive = true;   // the hill has night monsters too
             var pylon = WorldMap.GetWorldGameObjectByCustomTag("witch_pylon");
             Bot.Require("the witch pylon", pylon != null);
+            // After a burning the fire keeps going (craft witch_burning) until the pylon is back to
+            // witch_pylon_end; the weekly scene only ever starts from there. A second scene in one run
+            // must wait for it, on both sides, or it starts on a burning pylon and hangs (vanilla too).
+            if (pylon.obj_id != "witch_pylon_end")
+            {
+                Bot.Step($"info pylon is {pylon.obj_id}: waiting for the fire to burn out");
+                Bot.KeepAlive = true;
+                yield return Bot.WaitUntil("the previous fire burned out here (witch_pylon_end)", () =>
+                {
+                    var w = WorldMap.GetWorldGameObjectByCustomTag("witch_pylon");
+                    return w != null && w.obj_id == "witch_pylon_end";
+                }, 420f);
+                pylon = WorldMap.GetWorldGameObjectByCustomTag("witch_pylon");
+            }
+            yield return Bot.Sync("pylon_ready", 480f);
             // Stand at the foot of the hill, a little apart.
             me.PlaceAtPos((Vector2)pylon.pos + new Vector2(Plugin.Player == 1 ? -150f : 150f, -500f));
             yield return Bot.Wait(2f);

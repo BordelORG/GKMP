@@ -240,6 +240,16 @@ namespace GraveyardKeeperCoop.Multiplayer
 
         protected virtual void OnPeriodicSyncEnabled() { }
 
+        /// <summary>
+        /// GKMP: for subclasses that override SendLocalSnapshot. Without it ForceNextSend stays
+        /// set and Update sends a forced snapshot every frame (DLCSync did: ~11k packets a run).
+        /// </summary>
+        protected void MarkPeriodicSendDone()
+        {
+            _lastSendTime = Time.realtimeSinceStartup;
+            ForceNextSend = false;
+        }
+
         private void Update()
         {
             long __profStart = GraveyardKeeperCoop.Utils.FrameProfiler.BeginSection();

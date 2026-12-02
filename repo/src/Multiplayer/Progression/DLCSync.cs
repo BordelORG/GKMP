@@ -32,14 +32,14 @@ namespace GraveyardKeeperCoop.Multiplayer
             lastRefugeeFingerprint = string.Empty;
             lastTavernFingerprint = string.Empty;
 
-            if (!ModConfig.EnableDLCRefugees.Value || !DLCEngine.IsDLCAvailable(DLCEngine.DLCVersion.Refugees))
+            if (!ModConfig.RefugeesActive)
                 CoopMod.Logger.LogInfo($"{LogPrefix} Refugee camp sync disabled (config or DLC not installed)");
-            if (!ModConfig.EnableDLCStories.Value || !DLCEngine.IsDLCAvailable(DLCEngine.DLCVersion.Stories))
+            if (!ModConfig.StoriesActive)
                 CoopMod.Logger.LogInfo($"{LogPrefix} Tavern engine sync disabled (config or DLC not installed)");
 
-            if (ModConfig.EnableDLCRefugees.Value && DLCEngine.IsDLCAvailable(DLCEngine.DLCVersion.Refugees))
+            if (ModConfig.RefugeesActive)
                 SendRefugeeCampSync(force: true);
-            if (ModConfig.EnableDLCStories.Value && DLCEngine.IsDLCAvailable(DLCEngine.DLCVersion.Stories))
+            if (ModConfig.StoriesActive)
                 SendTavernEngineSync(force: true);
         }
 
@@ -85,12 +85,13 @@ namespace GraveyardKeeperCoop.Multiplayer
 
             SendRefugeeCampSync(force);
             SendTavernEngineSync(force);
+            MarkPeriodicSendDone();
         }
 
         internal void SendRefugeeCampSync(bool force)
         {
             if (!IsSyncEnabled) return;
-            if (!ModConfig.EnableDLCRefugees.Value) return;
+            if (!ModConfig.RefugeesActive) return;   // GKMP: enabled and installed
             if (!IsOnline) return;
             if (!IsHost) return;
             if (MainGame.me?.save?.refugees_camp_data == null) return;
@@ -119,7 +120,7 @@ namespace GraveyardKeeperCoop.Multiplayer
         internal void SendTavernEngineSync(bool force)
         {
             if (!IsSyncEnabled) return;
-            if (!ModConfig.EnableDLCStories.Value) return;
+            if (!ModConfig.StoriesActive) return;   // GKMP: enabled and installed
             if (!IsOnline) return;
             if (!IsHost) return;
             if (MainGame.me?.save?.players_tavern_engine == null) return;
@@ -262,16 +263,16 @@ namespace GraveyardKeeperCoop.Multiplayer
                 switch (subType)
                 {
                     case SubRefugeeCampSync:
-                        if (ModConfig.EnableDLCRefugees.Value)
+                        if (ModConfig.RefugeesActive)
                             HandleRefugeeCampSync(reader, senderID);
                         else
-                            CoopMod.Logger.LogWarning($"{LogPrefix} Received RefugeeCampSync but DLC Refugees is disabled in config");
+                            CoopMod.Logger.LogWarning($"{LogPrefix} Received RefugeeCampSync but DLC Refugees is disabled or not installed");
                         break;
                     case SubTavernEngineSync:
-                        if (ModConfig.EnableDLCStories.Value)
+                        if (ModConfig.StoriesActive)
                             HandleTavernEngineSync(reader, senderID);
                         else
-                            CoopMod.Logger.LogWarning($"{LogPrefix} Received TavernEngineSync but DLC Stories is disabled in config");
+                            CoopMod.Logger.LogWarning($"{LogPrefix} Received TavernEngineSync but DLC Stories is disabled or not installed");
                         break;
                     default:
                         CoopMod.Logger.LogWarning($"{LogPrefix} Unknown sub-type {subType}");
