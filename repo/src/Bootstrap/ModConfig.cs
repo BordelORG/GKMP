@@ -88,35 +88,47 @@ namespace GraveyardKeeperCoop
             Private
         }
 
+        // GKMP: DLC sync applies only to DLC that is both enabled in the config and installed.
+        // The config defaults to "enabled", so a player without the DLC used to be unable to
+        // host at all; now a missing DLC is simply not synced and not required from the partner.
+        private static bool IsDLCInstalled(DLCEngine.DLCVersion dlc)
+        {
+            try { return DLCEngine.IsDLCAvailable(dlc); }
+            catch { return false; }
+        }
+
+        public static bool StoriesActive => EnableDLCStories.Value && IsDLCInstalled(DLCEngine.DLCVersion.Stories);
+        public static bool RefugeesActive => EnableDLCRefugees.Value && IsDLCInstalled(DLCEngine.DLCVersion.Refugees);
+        public static bool SoulsActive => EnableDLCSouls.Value && IsDLCInstalled(DLCEngine.DLCVersion.Souls);
+
         public static string GetDLCRequirementsString()
         {
             var parts = new System.Collections.Generic.List<string>();
-            if (EnableDLCStories.Value) parts.Add("stories");
-            if (EnableDLCRefugees.Value) parts.Add("refugees");
-            if (EnableDLCSouls.Value) parts.Add("souls");
+            if (StoriesActive) parts.Add("stories");
+            if (RefugeesActive) parts.Add("refugees");
+            if (SoulsActive) parts.Add("souls");
             return string.Join(",", parts);
         }
 
         public static bool CheckDLCAvailability(out string missingDLCs)
         {
-            var missing = new System.Collections.Generic.List<string>();
-            if (EnableDLCStories.Value && !DLCEngine.IsDLCAvailable(DLCEngine.DLCVersion.Stories))
-                missing.Add("Stranger Sins");
-            if (EnableDLCRefugees.Value && !DLCEngine.IsDLCAvailable(DLCEngine.DLCVersion.Refugees))
-                missing.Add("Game of Crone");
-            if (EnableDLCSouls.Value && !DLCEngine.IsDLCAvailable(DLCEngine.DLCVersion.Souls))
-                missing.Add("Better Save Soul");
-            missingDLCs = string.Join(", ", missing);
-            return missing.Count == 0;
+            var skipped = new System.Collections.Generic.List<string>();
+            if (EnableDLCStories.Value && !StoriesActive) skipped.Add("Stranger Sins");
+            if (EnableDLCRefugees.Value && !RefugeesActive) skipped.Add("Game of Crone");
+            if (EnableDLCSouls.Value && !SoulsActive) skipped.Add("Better Save Soul");
+            if (skipped.Count > 0)
+                CoopMod.Logger.LogInfo("[DLC] Sync enabled but DLC not installed, skipping: " + string.Join(", ", skipped));
+            missingDLCs = "";
+            return true;
         }
 
         public static bool IsDLCRequired(string dlcId)
         {
             switch (dlcId)
             {
-                case "stories": return EnableDLCStories.Value;
-                case "refugees": return EnableDLCRefugees.Value;
-                case "souls": return EnableDLCSouls.Value;
+                case "stories": return StoriesActive;
+                case "refugees": return RefugeesActive;
+                case "souls": return SoulsActive;
                 default: return false;
             }
         }

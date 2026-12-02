@@ -341,8 +341,11 @@ namespace GraveyardKeeperCoop.Multiplayer
             int skippedDlc = 0;
             foreach (KeyValuePair<string, StoryCatalogQuest> pair in Quests)
             {
+                // GKMP: some catalogued "quests" (e.g. hidden_imyourfather) are hidden
+                // achievements; the game keeps them in achievements_data, not quests_data.
                 QuestDefinition definition =
-                    balance.GetDataOrNull<QuestDefinition>(pair.Key);
+                    balance.GetDataOrNull<QuestDefinition>(pair.Key) ??
+                    balance.GetDataOrNull<AchievementDefinition>(pair.Key);
                 // GKMP: quests from a DLC the player does not own are absent from the
                 // live balance by design; report them once instead of as errors.
                 if (definition == null && IsCatalogFromUnavailableDlc(pair.Value.catalogId))

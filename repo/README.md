@@ -24,7 +24,7 @@ As the name suggests that repo will contain the code for the multiplayer mod of 
 
 - Graveyard Keeper on Steam.
 - Steam running and both players online.
-- BepInEx 5.4.x for 64-bit Unity Mono.
+- BepInEx 5.4.x for Unity Mono: **x86 (32-bit) on Windows and Proton** (the Windows game build is 32-bit), x64 for the native Linux build.
 - The same version of Back From The Grave installed for both players.
 - Any DLC enabled by the host must also be owned by the client.
 
